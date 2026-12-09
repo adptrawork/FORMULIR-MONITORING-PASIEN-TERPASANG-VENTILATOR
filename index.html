@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Monitoring Ventilator ICU - RSUD H. Abdul Manap</title>
+    <!-- Menggunakan Font Google Inter untuk tampilan modern -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary: #0d9488; /* Teal */
+            --primary-hover: #0f766e;
+            --bg-body: #f1f5f9;
+            --surface: #ffffff;
+            --border: #e2e8f0;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --success: #10b981;
+            --danger: #ef4444;
+        }
+
+        * { box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background-color: var(--bg-body); color: var(--text-main); margin: 0; padding: 0; }
+
+        /* === TOPBAR (Simulasi Aplikasi) === */
+        .app-header { background: var(--surface); padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .app-header h1 { margin: 0; font-size: 18px; color: var(--primary); }
+        .nav-proto { display: flex; gap: 10px; }
+        
+        /* === BUTTONS === */
+        .btn { padding: 10px 16px; border: none; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-main); }
+        .btn-outline:hover { background: #f8fafc; }
+        .btn-danger { background: #fee2e2; color: var(--danger); }
+        .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+        /* === CONTAINER & CARDS === */
+        .container { max-width: 1400px; margin: 20px auto; padding: 0 20px; }
+        .card { background: var(--surface); border-radius: 10px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); border: 1px solid var(--border); padding: 24px; margin-bottom: 20px; }
+        .hidden { display: none !important; }
+
+        /* === HALAMAN AWAL (LIST) === */
+        .table-list { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 14px; }
+        .table-list th { background: #f8fafc; color: var(--text-muted); font-weight: 600; text-align: left; padding: 12px 16px; border-bottom: 2px solid var(--border); }
+        .table-list td { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+        .table-list tr:hover { background: #f8fafc; }
+
+        /* === HEADER FORM (INFO PASIEN) === */
+        .patient-info { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; background: #f8fafc; padding: 16px; border-radius: 8px; margin-bottom: 24px; border: 1px solid var(--border); }
+        .info-group { display: flex; flex-direction: column; }
+        .info-group label { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px; }
+        .info-group span { font-size: 14px; font-weight: 500; }
+        .info-group input { padding: 6px; border: 1px solid var(--border); border-radius: 4px; font-size: 14px; outline: none; }
+        .info-group input:focus { border-color: var(--primary); }
+
+        /* === TABEL MONITORING === */
+        .table-section-title { font-size: 15px; font-weight: 700; margin: 24px 0 12px 0; padding-bottom: 8px; border-bottom: 2px solid var(--border); }
+        .table-wrapper { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; position: relative; max-height: 600px; }
+        
+        table.monitoring-table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 1600px; font-size: 12px; }
+        table.monitoring-table th, table.monitoring-table td { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: center; }
+        
+        /* Sticky Headers dan Sticky Kolom Pertama */
+        table.monitoring-table th { background: #f8fafc; font-weight: 600; color: var(--text-muted); position: sticky; top: 0; z-index: 10; }
+        table.monitoring-table th.col-title, table.monitoring-table td.col-title { position: sticky; left: 0; background: var(--surface); text-align: left; min-width: 220px; z-index: 11; border-right: 2px solid var(--border); font-weight: 500; }
+        table.monitoring-table th.col-title { z-index: 12; background: #f8fafc; } /* Header Kiri Atas */
+
+        .col-hour { width: 45px; }
+        .col-total { background: #fef3c7 !important; font-weight: bold; }
+        .col-ket { width: 120px; }
+        
+        /* Hover effect untuk baris */
+        table.monitoring-table tbody tr:hover td { background-color: #f1f5f9; }
+        table.monitoring-table tbody tr:hover td.col-title { background-color: #e2e8f0; }
+
+        /* === INPUT ELEMENTS (CUSTOM) === */
+        .custom-checkbox { appearance: none; width: 22px; height: 22px; border: 2px solid #cbd5e1; border-radius: 4px; cursor: pointer; position: relative; vertical-align: middle; transition: all 0.2s; }
+        .custom-checkbox:checked { background-color: var(--success); border-color: var(--success); }
+        .custom-checkbox:checked::after { content: '✔'; color: white; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 14px; }
+        .custom-checkbox:hover { border-color: var(--primary); }
+
+        .input-number { width: 100%; border: 1px solid transparent; background: #f8fafc; text-align: center; padding: 6px 2px; border-radius: 4px; font-size: 12px; transition: all 0.2s; }
+        .input-number:focus { outline: none; border-color: var(--primary); background: #fff; }
+        /* Hilangkan panah naik turun pada input number */
+        .input-number::-webkit-outer-spin-button, .input-number::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+        /* Sticky Action Bar */
+        .action-bar { position: sticky; bottom: 0; background: var(--surface); padding: 16px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; border-radius: 0 0 8px 8px; margin-top: -1px; z-index: 20; }
+
+        /* === PRINT LAYOUT (A4 LANDSCAPE) === */
+        .paper { background: white; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 15mm; box-sizing: border-box; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .print-kop { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }
+        .print-kop h2 { margin: 0; font-size: 18px; }
+        .print-kop h3 { margin: 4px 0; font-size: 16px; }
+        .print-kop p { margin: 0; font-size: 10px; }
+        .print-title { text-align: center; font-weight: bold; font-size: 14px; text-decoration: underline; margin-bottom: 20px; }
+        .print-patient-info { display: grid; grid-template-columns: 1fr 1fr 1fr; font-size: 12px; margin-bottom: 15px; }
+        .print-patient-info div { margin-bottom: 4px; }
+        
+        .print-table { width: 100%; border-collapse: collapse; font-size: 9px; margin-bottom: 15px; }
+        .print-table th, .print-table td { border: 1px solid #000; padding: 4px 2px; text-align: center; }
+        .print-table th { background: #f1f5f9; }
+        .print-table td.text-left { text-align: left; }
+
+        @media print {
+            body { background: white; padding: 0; }
+            .app-header, .no-print, .nav-proto { display: none !important; }
+            .container { margin: 0; padding: 0; max-width: none; }
+            .paper { box-shadow: none; width: 100%; padding: 0; margin: 0; }
+            /* Set Landscape */
+            @page { size: A4 landscape; margin: 1cm; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- TOPBAR SIMULASI -->
+    <header class="app-header no-print">
+        <h1>RS Manap - ICU Ventilator Monitoring</h1>
+        <div class="nav-proto">
+            <button class="btn btn-outline btn-sm" onclick="showPage('page-list')">Daftar Pasien</button>
+            <button class="btn btn-outline btn-sm" onclick="showPage('page-form', 'add')">+ Tambah</button>
+            <button class="btn btn-outline btn-sm" onclick="showPage('page-form', 'edit')">Edit (Simulasi)</button>
+            <button class="btn btn-primary btn-sm" onclick="showPage('page-print')">Lihat Cetak</button>
+        </div>
+    </header>
+
+    <!-- ======================== HALAMAN 1: LIST ======================== -->
+    <div id="page-list" class="container">
+        <div class="card">
+            <h2 style="margin-top:0;">Daftar Monitoring Ventilator</h2>
+            <p style="color: var(--text-muted); font-size: 13px;">Pilih pasien untuk melakukan input atau melihat detail monitoring harian.</p>
+            
+            <table class="table-list">
+                <thead>
+                    <tr>
+                        <th>Tanggal</th>
+                        <th>No. RM</th>
+                        <th>Nama Pasien</th>
+                        <th>Ruang</th>
+                        <th>Diagnosa</th>
+                        <th style="text-align: center;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>09-12-2026</td>
+                        <td>00012345</td>
+                        <td><strong>BUDI SANTOSO</strong></td>
+                        <td>ICU</td>
+                        <td>Gagal Napas</td>
+                        <td style="text-align: center; display:flex; gap: 8px; justify-content:center;">
+                            <button class="btn btn-outline btn-sm" onclick="showPage('page-form', 'edit')">Edit</button>
+                            <button class="btn btn-primary btn-sm" onclick="showPage('page-print')">Cetak</button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>08-12-2026</td>
+                        <td>00098765</td>
+                        <td><strong>SITI AMINAH</strong></td>
+                        <td>ICU</td>
+                        <td>Pneumonia</td>
+                        <td style="text-align: center; display:flex; gap: 8px; justify-content:center;">
+                            <button class="btn btn-outline btn-sm" onclick="showPage('page-form', 'edit')">Edit</button>
+                            <button class="btn btn-primary btn-sm" onclick="showPage('page-print')">Cetak</button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ======================== HALAMAN 2: FORM ======================== -->
+    <div id="page-form" class="container hidden">
+        <div class="card" style="padding-bottom: 0;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 id="form-title" style="margin: 0;">Form Monitoring Ventilator</h2>
+                <div style="font-size: 12px; color: var(--text-muted);">*Isi checklist dengan mencentang kotak pada jam yang sesuai.</div>
+            </div>
+
+            <!-- Info Pasien -->
+            <div class="patient-info">
+                <div class="info-group"><label>Nama Pasien</label><span>BUDI SANTOSO</span></div>
+                <div class="info-group"><label>No. RM</label><span>00012345</span></div>
+                <div class="info-group"><label>Tgl Lahir</label><span>01-01-1970</span></div>
+                <div class="info-group"><label>Diagnosa</label><span>Gagal Napas, Pneumonia</span></div>
+                <div class="info-group"><label>Tgl MRS</label><input type="date" value="2026-12-01"></div>
+                <div class="info-group"><label>Ruang</label><span>ICU</span></div>
+                <div class="info-group" style="grid-column: span 2;"><label>Alamat</label><span>Jl. Merdeka No. 12, Jambi</span></div>
+            </div>
+        </div>
+
+        <!-- Tabel 1: Bundle -->
+        <div class="card" style="padding: 0;">
+            <div style="padding: 20px 20px 0;">
+                <div class="table-section-title">1. Ventilator Bundle Prevention Checklist</div>
+            </div>
+            <div class="table-wrapper">
+                <table class="monitoring-table" id="table-bundle">
+                    <thead>
+                        <tr>
+                            <th class="col-title" rowspan="2">Tindakan</th>
+                            <th colspan="24">JAM</th>
+                            <th class="col-total" rowspan="2">Total<br>(hari)</th>
+                            <th class="col-ket" rowspan="2">KET</th>
+                        </tr>
+                        <tr id="header-hours-bundle"></tr>
+                    </thead>
+                    <tbody id="body-bundle"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Tabel 2: VAC -->
+        <div class="card" style="padding: 0;">
+            <div style="padding: 20px 20px 0;">
+                <div class="table-section-title">2. Ventilator Associated Event (VAC)</div>
+            </div>
+            <div class="table-wrapper">
+                <table class="monitoring-table" id="table-vac">
+                    <thead>
+                        <tr>
+                            <th class="col-title" rowspan="2">Kriteria PEEPmin & FiO2min</th>
+                            <th colspan="24">JAM</th>
+                            <th class="col-total" rowspan="2">Total<br>(hari)</th>
+                            <th class="col-ket" rowspan="2">KET</th>
+                        </tr>
+                        <tr id="header-hours-vac"></tr>
+                    </thead>
+                    <tbody id="body-vac"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Action Bar -->
+        <div class="action-bar">
+            <button class="btn btn-outline" onclick="showPage('page-list')">Batal</button>
+            <button class="btn btn-primary" onclick="alert('Data monitoring berhasil disimpan!'); showPage('page-list');">Simpan Data</button>
+        </div>
+    </div>
+
+    <!-- ======================== HALAMAN 3: CETAK ======================== -->
+    <div id="page-print" class="container hidden">
+        <div class="no-print" style="text-align: right; margin-bottom: 15px;">
+            <button class="btn btn-outline" onclick="showPage('page-form', 'edit')">Kembali ke Form</button>
+            <button class="btn btn-primary" onclick="window.print()">Print (Landscape)</button>
+        </div>
+
+        <!-- Kertas A4 -->
+        <div class="paper">
+            <div class="print-kop">
+                <h2>PEMERINTAH KOTA JAMBI</h2>
+                <h3>BLUD RSUD H. ABDUL MANAP KOTA JAMBI</h3>
+                <p>JL. Sk. Rd. Syahbuddin Kec. Alam Barajo Jambi Telp (0741) 670459</p>
+            </div>
+
+            <div class="print-title">FORMULIR MONITORING PASIEN TERPASANG VENTILATOR</div>
+
+            <div class="print-patient-info">
+                <div><strong>Ruang:</strong> ICU</div>
+                <div><strong>Tgl MRS:</strong> 01-12-2026</div>
+                <div><strong>Nama:</strong> BUDI SANTOSO</div>
+                <div><strong>Tanggal:</strong> 09-12-2026</div>
+                <div><strong>Diagnosa:</strong> Gagal Napas</div>
+                <div><strong>Tgl Lahir:</strong> 01-01-1970</div>
+                <div><strong>No. RM:</strong> 00012345</div>
+                <div style="grid-column: span 2;"><strong>Alamat:</strong> Jl. Merdeka No. 12, Jambi</div>
+            </div>
+
+            <!-- Render Print Tabel -->
+            <table class="print-table" id="print-table-bundle"></table>
+            <table class="print-table" id="print-table-vac"></table>
+        </div>
+    </div>
+
+    <script>
+        const hours = ['06','07','08','09','10','11','12','13','14','15','16','17','18','19','20','21','22','23','00','01','02','03','04','05'];
+        
+        const bundleItems = [
+            "Intubasi", "Ekstubasi", "Cuci tangan sesuai 5 moment", 
+            "Oral hygiene 2-3x/hari", "Posisi kepala 30° - 45°", 
+            "Ganti/bersihkan peralatan bila dipakai bersama", "Kaji kemampuan Px bernafas sendiri"
+        ];
+
+        const vacItems = [
+            "Nilai PEEPmin (cmH2O)", 
+            "Nilai FiO2min (%)", 
+            "Selama 2 hari/lebih nilai PEEPmin atau FiO2min harian stabil/turun",
+            "Setelah periode stabil, PEEPmin naik >= 3cm H2O atau FiO2min naik >= 20%"
+        ];
+
+        function generateHeaders() {
+            let html = '';
+            hours.forEach(h => html += `<th class="col-hour">${h}</th>`);
+            document.getElementById('header-hours-bundle').innerHTML = html;
+            document.getElementById('header-hours-vac').innerHTML = html;
+        }
+
+        function renderFormTables() {
+            // Bundle Table
+            let htmlBundle = '';
+            bundleItems.forEach((item, idx) => {
+                htmlBundle += `<tr><td class="col-title">${item}</td>`;
+                hours.forEach(h => {
+                    htmlBundle += `<td><input type="checkbox" class="custom-checkbox"></td>`;
+                });
+                htmlBundle += `<td class="col-total"><input type="text" class="input-number" value="${idx === 0 ? '1' : ''}"></td><td class="col-ket"><input type="text" class="input-number"></td></tr>`;
+            });
+            document.getElementById('body-bundle').innerHTML = htmlBundle;
+
+            // VAC Table
+            let htmlVac = '';
+            vacItems.forEach((item, idx) => {
+                htmlVac += `<tr><td class="col-title">${item}</td>`;
+                hours.forEach((h, i) => {
+                    if (idx < 2) {
+                        // Input angka
+                        let val = '';
+                        if(idx === 0 && i < 4) val = 5;
+                        if(idx === 1 && i < 4) val = 40;
+                        htmlVac += `<td><input type="number" class="input-number" value="${val}"></td>`;
+                    } else {
+                        // Checkbox
+                        let checked = (idx >= 2 && i === 0) ? 'checked' : '';
+                        htmlVac += `<td><input type="checkbox" class="custom-checkbox" ${checked}></td>`;
+                    }
+                });
+                htmlVac += `<td class="col-total"><input type="text" class="input-number"></td><td class="col-ket"><input type="text" class="input-number"></td></tr>`;
+            });
+            document.getElementById('body-vac').innerHTML = htmlVac;
+        }
+
+        function renderPrintTables() {
+            // Print Bundle
+            let printBundle = `
+                <thead>
+                    <tr><th rowspan="2" style="width: 200px;">Ventilator Bundle Prevention Checklist</th><th colspan="24">JAM</th><th rowspan="2">Total</th><th rowspan="2">KET</th></tr>
+                    <tr>${hours.map(h => `<th>${h}</th>`).join('')}</tr>
+                </thead>
+                <tbody>
+            `;
+            bundleItems.forEach((item, idx) => {
+                printBundle += `<tr><td class="text-left">${item}</td>`;
+                hours.forEach((h, i) => {
+                    let check = (i === 0 || i === 2 || i === 6) ? '✔' : ''; // Dummy data
+                    printBundle += `<td>${check}</td>`;
+                });
+                printBundle += `<td>${idx === 0 ? '1' : ''}</td><td></td></tr>`;
+            });
+            document.getElementById('print-table-bundle').innerHTML = printBundle;
+
+            // Print VAC
+            let printVac = `
+                <thead>
+                    <tr><th rowspan="2" style="width: 200px;">Ventilator Associated Event (VAC)</th><th colspan="24">JAM</th><th rowspan="2">Total</th><th rowspan="2">KET</th></tr>
+                    <tr>${hours.map(h => `<th>${h}</th>`).join('')}</tr>
+                </thead>
+                <tbody>
+            `;
+            vacItems.forEach((item, idx) => {
+                printVac += `<tr><td class="text-left">${item}</td>`;
+                hours.forEach((h, i) => {
+                    let text = '';
+                    if(idx === 0 && i < 4) text = '5';
+                    if(idx === 1 && i < 4) text = '40';
+                    if(idx >= 2 && i === 0) text = '✔';
+                    printVac += `<td>${text}</td>`;
+                });
+                printVac += `<td></td><td></td></tr>`;
+            });
+            document.getElementById('print-table-vac').innerHTML = printVac;
+        }
+
+        function showPage(pageId, mode = null) {
+            document.querySelectorAll('.container').forEach(el => el.classList.add('hidden'));
+            document.getElementById(pageId).classList.remove('hidden');
+
+            if(pageId === 'page-form') {
+                document.getElementById('form-title').innerText = mode === 'edit' ? 'Edit Monitoring Ventilator' : 'Tambah Monitoring Ventilator';
+            }
+            if(pageId === 'page-print') {
+                renderPrintTables();
+            }
+        }
+
+        // Init
+        generateHeaders();
+        renderFormTables();
+    </script>
+</body>
+</html>
